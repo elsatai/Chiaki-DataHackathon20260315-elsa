@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虎菇婆餐廳 POS 分析報告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+  .stat-card { background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #334155; }
+  .tab-btn { transition: all 0.2s; }
+  .tab-btn.active { background: #3b82f6; color: white; }
+  .tab-btn:not(.active) { background: #1e293b; color: #94a3b8; }
+  .chart-container { position: relative; height: 320px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .insight-card { border-left: 4px solid; padding: 16px; border-radius: 0 8px 8px 0; margin-bottom: 12px; }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: #0f172a; } ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  .pair-badge { display: inline-flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px 14px; margin: 4px; font-size: 13px; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- Header -->
+<div class="border-b border-slate-700 px-6 py-4 flex items-center justify-between sticky top-0 z-10" style="background:#0f172a;">
+  <div class="flex items-center gap-3">
+    <span class="text-2xl">🐯</span>
+    <div>
+      <h1 class="text-lg font-bold text-white">虎菇婆餐廳</h1>
+      <p class="text-xs text-slate-400">POS 訂單分析報告 ∙ 2025/11/24 – 2026/02/22</p>
+    </div>
+  </div>
+  <div class="flex gap-2">
+    <span class="badge" style="background:#1d4ed8;color:#93c5fd;">13 週資料</span>
+    <span class="badge" style="background:#14532d;color:#86efac;">1,871 筆訂單</span>
+  </div>
+</div>
+
+<!-- KPI -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-6">
+  <div class="stat-card rounded-xl p-5 text-center">
+    <div class="text-3xl font-bold text-blue-400">$852,599</div>
+    <div class="text-xs text-slate-400 mt-1">總營業額</div>
+  </div>
+  <div class="stat-card rounded-xl p-5 text-center">
+    <div class="text-3xl font-bold text-emerald-400">1,871</div>
+    <div class="text-xs text-slate-400 mt-1">總訂單數</div>
+  </div>
+  <div class="stat-card rounded-xl p-5 text-center">
+    <div class="text-3xl font-bold text-violet-400">$455</div>
+    <div class="text-xs text-slate-400 mt-1">平均客單價</div>
+  </div>
+  <div class="stat-card rounded-xl p-5 text-center">
+    <div class="text-3xl font-bold text-amber-400">$340</div>
+    <div class="text-xs text-slate-400 mt-1">中位數客單價</div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="px-6 pb-2">
+  <div class="flex gap-2 flex-wrap">
+    <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium" onclick="showTab('revenue')">營收趨勢</button>
+    <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium" onclick="showTab('time')">時段分析</button>
+    <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium" onclick="showTab('items')">品項排行</button>
+    <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium" onclick="showTab('weather')">天氣影響</button>
+    <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium" onclick="showTab('combo')">組合分析</button>
+  </div>
+</div>
+
+<!-- Tab: 營收趨勢 -->
+<div id="tab-revenue" class="tab-content px-6 py-4">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">📈 週別營收總額</h3>
+      <div class="chart-container"><canvas id="chartWeeklyRev"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">🛒 週別訂單數 &amp; 客單價</h3>
+      <div class="chart-container"><canvas id="chartWeeklyOrders"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">📅 星期別平均日營收</h3>
+      <div class="chart-container"><canvas id="chartDow"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">💰 客單價分布</h3>
+      <div class="chart-container"><canvas id="chartAovDist"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card p-5 mt-6">
+    <h3 class="text-sm font-semibold text-slate-300 mb-4">📊 週別明細</h3>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-slate-300" id="weeklyTable"></table>
+    </div>
+  </div>
+</div>
+
+<!-- Tab: 時段分析 -->
+<div id="tab-time" class="tab-content hidden px-6 py-4">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">🕐 時段別訂單數</h3>
+      <div class="chart-container"><canvas id="chartHourOrders"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">💵 時段別平均客單價</h3>
+      <div class="chart-container"><canvas id="chartHourAov"></canvas></div>
+    </div>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+    <div class="insight-card" style="background:#0c1a2e;border-color:#3b82f6;">
+      <div class="text-blue-400 font-semibold mb-1">☀️ 午餐尖峰</div>
+      <div class="text-2xl font-bold text-white">12:00</div>
+      <div class="text-sm text-slate-400 mt-1">278 筆 ∙ 14.9% 佔比<br>客單價 $415</div>
+    </div>
+    <div class="insight-card" style="background:#0c1a2e;border-color:#f59e0b;">
+      <div class="text-amber-400 font-semibold mb-1">🌆 晚餐尖峰</div>
+      <div class="text-2xl font-bold text-white">18:00</div>
+      <div class="text-sm text-slate-400 mt-1">284 筆 ∙ 15.2% 佔比<br>客單價 $444</div>
+    </div>
+    <div class="insight-card" style="background:#0c1a2e;border-color:#10b981;">
+      <div class="text-emerald-400 font-semibold mb-1">💎 高客單時段</div>
+      <div class="text-2xl font-bold text-white">21:00</div>
+      <div class="text-sm text-slate-400 mt-1">20 筆 ∙ 客單價 $950<br>最高單小時均值</div>
+    </div>
+  </div>
+  <div class="card p-5 mt-6">
+    <h3 class="text-sm font-semibold text-slate-300 mb-4">🍽️ 時段別用餐型態</h3>
+    <div id="diningTypeChart" class="space-y-4"></div>
+  </div>
+</div>
+
+<!-- Tab: 品項排行 -->
+<div id="tab-items" class="tab-content hidden px-6 py-4">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">🏆 前 15 熱銷品項（點餐次數）</h3>
+      <div style="height:420px;position:relative"><canvas id="chartItems"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-4">📋 品項明細排行</h3>
+      <div class="overflow-y-auto" style="max-height:420px" id="itemsTable"></div>
+    </div>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">📂 類型營收佔比</h3>
+      <div class="chart-container"><canvas id="chartCategory"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-4">💡 品項洞察</h3>
+      <div class="space-y-3 text-sm">
+        <div class="insight-card" style="background:#0c1a2e;border-color:#f59e0b;">
+          <div class="text-amber-400 font-semibold">🥇 No.1 嫩雞腿套餐</div>
+          <div class="text-slate-300 mt-1">188份 ∙ 總營收 $48,880<br>出現在所有熱銷品的常見搭配中</div>
+        </div>
+        <div class="insight-card" style="background:#0c1a2e;border-color:#3b82f6;">
+          <div class="text-blue-400 font-semibold">💰 最高總營收 漢堡排蛋包飯</div>
+          <div class="text-slate-300 mt-1">166份 ∙ 總營收 $54,780（$330/份）<br>單價高，連帶拉高整體貢獻</div>
+        </div>
+        <div class="insight-card" style="background:#0c1a2e;border-color:#10b981;">
+          <div class="text-emerald-400 font-semibold">☕ 飲料是副收入</div>
+          <div class="text-slate-300 mt-1">濾掛咖啡系列 總計 180+ 份<br>佔總營收約 11%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tab: 天氣影響 -->
+<div id="tab-weather" class="tab-content hidden px-6 py-4">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-4">🌧️ 有雨 vs 晴天</h3>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="rounded-lg p-4 text-center" style="background:#1a3a5c;">
+          <div class="text-blue-300 text-xs mb-1">🌧️ 有雨天（33天）</div>
+          <div class="text-2xl font-bold text-white">$10,758</div>
+          <div class="text-xs text-slate-400">日均營收</div>
+          <div class="text-lg font-semibold text-blue-300 mt-2">23.0 筆</div>
+          <div class="text-xs text-slate-400">日均訂單</div>
+          <div class="text-sm text-slate-300 mt-2">外帶率 <span class="text-blue-300 font-bold">18.7%</span></div>
+        </div>
+        <div class="rounded-lg p-4 text-center" style="background:#1a3a2c;">
+          <div class="text-emerald-300 text-xs mb-1">☀️ 晴天（49天）</div>
+          <div class="text-2xl font-bold text-white">$10,155</div>
+          <div class="text-xs text-slate-400">日均營收</div>
+          <div class="text-lg font-semibold text-emerald-300 mt-2">22.7 筆</div>
+          <div class="text-xs text-slate-400">日均訂單</div>
+          <div class="text-sm text-slate-300 mt-2">外帶率 <span class="text-emerald-300 font-bold">13.9%</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-4">🌡️ 冷雨天 vs 暖晴天</h3>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="rounded-lg p-4 text-center" style="background:#2d1a3a;">
+          <div class="text-violet-300 text-xs mb-1">🥶 冷雨天（12天）<br>&lt;15℃ + 有雨</div>
+          <div class="text-2xl font-bold text-white">$11,898</div>
+          <div class="text-xs text-slate-400">日均營收</div>
+          <div class="text-lg font-semibold text-violet-300 mt-2">24.7 筆</div>
+          <div class="text-xs text-slate-400">日均訂單</div>
+        </div>
+        <div class="rounded-lg p-4 text-center" style="background:#2d2a1a;">
+          <div class="text-amber-300 text-xs mb-1">😎 暖晴天（15天）<br>&gt;20℃ + 無雨</div>
+          <div class="text-2xl font-bold text-white">$10,288</div>
+          <div class="text-xs text-slate-400">日均營收</div>
+          <div class="text-lg font-semibold text-amber-300 mt-2">23.9 筆</div>
+          <div class="text-xs text-slate-400">日均訂單</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card p-5 mb-6">
+    <h3 class="text-sm font-semibold text-slate-300 mb-3">🌡️ 氣溫帶 × 營收</h3>
+    <div class="chart-container"><canvas id="chartTempRevenue"></canvas></div>
+  </div>
+
+  <div class="space-y-4">
+    <h3 class="text-base font-semibold text-white px-1">三大天氣洞察</h3>
+    <div class="insight-card" style="background:#0c1a2e;border-color:#3b82f6;">
+      <div class="text-blue-400 font-bold mb-2">洞察 1：越冷，越捨得花錢（+13%）</div>
+      <div class="text-sm text-slate-300">冷天（&lt;15℃）日均營收 <strong class="text-white">$11,220</strong>，比舒適天（20-25℃）的 <strong class="text-white">$9,932</strong> 高出 13%。冷天客人傾向進來坐下吃熱食，不選輕食外帶，對日式定食、燉煮料理特別有利。</div>
+    </div>
+    <div class="insight-card" style="background:#0c1a2e;border-color:#f59e0b;">
+      <div class="text-amber-400 font-bold mb-2">洞察 2：平日下雨 → 外帶率 +4.6pp，營收反漲 25%</div>
+      <div class="text-sm text-slate-300">平日無雨外帶率 15.4%，有雨升至 <strong class="text-white">20.0%</strong>，且日均營收從 $7,910 漲到 <strong class="text-white">$9,894（+25%）</strong>。上班族不想出門，轉為外帶/外送，帶動平常不會來的客群。<br><br>但<strong class="text-amber-300">週末下雨微降 4%</strong>——週末出遊客打亂計畫選擇不出門。</div>
+    </div>
+    <div class="insight-card" style="background:#0c1a2e;border-color:#10b981;">
+      <div class="text-emerald-400 font-bold mb-2">洞察 3：「冷雨天」是最高消費日，比暖晴天高 +$1,610</div>
+      <div class="text-sm text-slate-300">冷雨天（&lt;15℃ + 有雨）日均營收 <strong class="text-white">$11,898</strong>，遠超暖晴天（&gt;20℃ + 無雨）的 $10,288。惡劣天氣對這家店是<strong class="text-emerald-300">利多</strong>——走進來的客人有強烈進食意願，且傾向點暖熱主食套餐。<br><br><strong class="text-emerald-300">建議：冷雨天主動推燉煮類、湯品，並加強外送平台曝光。</strong></div>
+    </div>
+  </div>
+</div>
+
+<!-- Tab: 組合分析 -->
+<div id="tab-combo" class="tab-content hidden px-6 py-4">
+  <div class="card p-5 mb-6">
+    <h3 class="text-sm font-semibold text-slate-300 mb-4">🔗 最常見品項配對（Top 8）</h3>
+    <div id="pairsContainer" class="flex flex-wrap gap-2"></div>
+  </div>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-3">📊 配對次數排行</h3>
+      <div style="height:360px;position:relative"><canvas id="chartPairs"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <h3 class="text-sm font-semibold text-slate-300 mb-4">💡 搭配洞察</h3>
+      <div class="space-y-3 text-sm">
+        <div class="insight-card" style="background:#0c1a2e;border-color:#f59e0b;">
+          <div class="text-amber-400 font-semibold">🥇 黃金組合</div>
+          <div class="text-slate-300 mt-1">嫩雞腿套餐 + 炸豬排蛋包飯<br><strong class="text-white">15次</strong>，最常見的雙主食搭配</div>
+        </div>
+        <div class="insight-card" style="background:#0c1a2e;border-color:#3b82f6;">
+          <div class="text-blue-400 font-semibold">👑 萬能搭檔</div>
+          <div class="text-slate-300 mt-1">嫩雞腿套餐 出現在所有熱銷品的<br>Top 3 搭配中，是連帶銷售的核心</div>
+        </div>
+        <div class="insight-card" style="background:#0c1a2e;border-color:#10b981;">
+          <div class="text-emerald-400 font-semibold">☕ 咖啡雙拼</div>
+          <div class="text-slate-300 mt-1">濾掛咖啡(銀標) + 一般版<br>15次，應為外帶回家的批量採購</div>
+        </div>
+        <div class="insight-card" style="background:#0c1a2e;border-color:#8b5cf6;">
+          <div class="text-violet-400 font-semibold">📌 多人桌特徵</div>
+          <div class="text-slate-300 mt-1">多數搭配都是主食 + 主食<br>代表多人同桌各點一份，非個人加點</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="px-6 py-8 text-center text-slate-500 text-xs border-t border-slate-800 mt-6">
+  資料來源：虎菇婆 POS 訂單系統 ∙ 永和氣象站 ∙ 板橋氣象站 ｜ 分析期間 2025/11/24 – 2026/02/22
+</div>
+
+<script>
+// ── 資料 ──────────────────────────────────────────────────────────────────────
+const DATA = {
+  weekly: {
+    labels: ["W1\n11/24","W2\n12/01","W3\n12/08","W4\n12/15","W5\n12/22","W6\n12/29","W7\n01/05","W8\n01/12","W9\n01/19","W10\n01/26","W11\n02/02","W12\n02/09","W13\n02/16"],
+    revenue: [56520,60975,53070,47890,63825,75120,68550,67045,63500,87468,89344,77022,42270],
+    orders:  [143,130,135,117,148,164,190,150,144,160,169,135,86],
+    aov:     [395,469,393,409,431,458,361,447,441,547,529,571,492],
+  },
+  hourly: {
+    labels: ["10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00"],
+    orders: [33,178,278,219,159,117,96,167,284,240,76,20],
+    aov:    [290,587,415,433,413,474,396,461,444,407,637,950],
+  },
+  items: {
+    labels: ["嫩雞腿套餐","漢堡排蛋包飯","燉牛肉套餐","炸豬排蛋包飯","濾掛咖啡-單包","厚切豬排丼","美式早餐","美式咖啡","拿鐵","濾掛咖啡(銀標)-單包","親子丼","鮮蝦櫛瓜麵","銷魂雞腿飯","日式炒烏龍麵","味噌湯烏龍麵"],
+    counts: [188,166,155,144,109,108,97,85,75,70,67,66,63,62,55],
+    revenue:[48880,54780,43400,43200,3815,30240,33950,5950,7500,3150,16080,17160,16380,17360,9900],
+  },
+  dow: {
+    labels: ["週一","週二","週三","週四","週五","週六","週日"],
+    revenue: [8312,8068,9827,9700,8593,12695,14999],
+  },
+  aov_dist: {
+    labels: ["<$200","$200-300","$300-400","$400-500","$500-700","$700-1000",">$1000"],
+    counts: [335,470,357,147,289,164,109],
+  },
+  pairs: [
+    {a:"嫩雞腿套餐",b:"炸豬排蛋包飯",count:15},
+    {a:"濾掛咖啡(銀標)-單包",b:"濾掛咖啡-單包",count:15},
+    {a:"嫩雞腿套餐",b:"燉牛肉套餐",count:14},
+    {a:"厚切豬排丼",b:"嫩雞腿套餐",count:13},
+    {a:"厚切豬排丼",b:"美式早餐",count:13},
+    {a:"漢堡排蛋包飯",b:"炸豬排蛋包飯",count:12},
+    {a:"嫩雞腿套餐",b:"漢堡排蛋包飯",count:12},
+    {a:"厚切豬排丼",b:"鮮蝦櫛瓜麵",count:11},
+  ],
+  temp_revenue: {
+    labels: ["冷(<15℃)\n19天","涼(15-20℃)\n45天","舒適(20-25℃)\n18天"],
+    revenue: [11220,10237,9932],
+    orders: [24.7,21.9,23.2],
+  }
+};
+
+// ── 工具 ──────────────────────────────────────────────────────────────────────
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = '#334155';
+const rgba = (r,g,b,a=1) => `rgba(${r},${g},${b},${a})`;
+const COLORS = {
+  blue:   [59,130,246],   emerald:[16,185,129],  amber:  [245,158,11],
+  violet: [139,92,246],   rose:   [244,63,94],   sky:    [14,165,233],
+  teal:   [20,184,166],   fuchsia:[217,70,239],
+};
+function mkColor(key,a=1){ const [r,g,b]=COLORS[key]; return rgba(r,g,b,a); }
+
+function barChart(id, labels, datasets, opts={}){
+  return new Chart(document.getElementById(id),{
+    type:'bar',
+    data:{labels,datasets},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:datasets.length>1,labels:{boxWidth:12,font:{size:11}}}},
+      scales:{
+        x:{ticks:{font:{size:10},maxRotation:45}},
+        y:{ticks:{font:{size:10}}, ...opts.yAxis},
+        ...(opts.y2 ? {y2:{position:'right',grid:{drawOnChartArea:false},ticks:{font:{size:10}},...opts.y2}} : {})
+      },
+      ...opts.extra
+    }
+  });
+}
+
+// ── Tab 切換 ──────────────────────────────────────────────────────────────────
+let chartsInit = {};
+function showTab(name){
+  document.querySelectorAll('.tab-content').forEach(el=>el.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.remove('hidden');
+  event.target.classList.add('active');
+  if(!chartsInit[name]){ initCharts(name); chartsInit[name]=true; }
+}
+
+// ── 圖表初始化 ────────────────────────────────────────────────────────────────
+function initCharts(tab){
+  if(tab==='revenue') initRevenue();
+  if(tab==='time')    initTime();
+  if(tab==='items')   initItems();
+  if(tab==='weather') initWeather();
+  if(tab==='combo')   initCombo();
+}
+
+function initRevenue(){
+  // 週別營收
+  barChart('chartWeeklyRev', DATA.weekly.labels, [{
+    label:'週營收',
+    data: DATA.weekly.revenue,
+    backgroundColor: DATA.weekly.revenue.map((v,i)=>
+      i>=9 && i<=11 ? mkColor('amber',0.8) : mkColor('blue',0.7)),
+    borderRadius:4,
+  }], {yAxis:{ticks:{callback:v=>'$'+v.toLocaleString()}}});
+
+  // 訂單數 + 客單價
+  new Chart(document.getElementById('chartWeeklyOrders'),{
+    type:'bar',
+    data:{
+      labels:DATA.weekly.labels,
+      datasets:[
+        {label:'訂單數',data:DATA.weekly.orders,backgroundColor:mkColor('emerald',0.7),borderRadius:4,yAxisID:'y'},
+        {label:'客單價',data:DATA.weekly.aov,type:'line',borderColor:mkColor('amber'),backgroundColor:mkColor('amber',0.1),yAxisID:'y2',tension:0.4,pointRadius:3},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{boxWidth:12,font:{size:11}}}},
+      scales:{
+        x:{ticks:{font:{size:10},maxRotation:45}},
+        y:{ticks:{font:{size:10}},title:{display:true,text:'訂單數',font:{size:10}}},
+        y2:{position:'right',grid:{drawOnChartArea:false},ticks:{font:{size:10},callback:v=>'$'+v},title:{display:true,text:'客單價',font:{size:10}}},
+      }
+    }
+  });
+
+  // 星期別
+  barChart('chartDow', DATA.dow.labels, [{
+    label:'日均營收',
+    data: DATA.dow.revenue,
+    backgroundColor: DATA.dow.revenue.map((v,i)=> i>=5 ? mkColor('amber',0.8):mkColor('blue',0.6)),
+    borderRadius:4,
+  }], {yAxis:{ticks:{callback:v=>'$'+v.toLocaleString()}}});
+
+  // 客單價分布
+  barChart('chartAovDist', DATA.aov_dist.labels, [{
+    label:'訂單數',
+    data: DATA.aov_dist.counts,
+    backgroundColor: [mkColor('sky',0.6),mkColor('emerald',0.7),mkColor('blue',0.7),mkColor('violet',0.7),mkColor('amber',0.7),mkColor('rose',0.7),mkColor('fuchsia',0.7)],
+    borderRadius:4,
+  }]);
+
+  // 週別表格
+  const tbody = DATA.weekly.labels.map((l,i)=>{
+    const wow = i===0 ? '-' : ((DATA.weekly.revenue[i]-DATA.weekly.revenue[i-1])/DATA.weekly.revenue[i-1]*100).toFixed(1)+'%';
+    const color = i===0?'':'#'+( parseFloat(wow)>0?'34d399':'f87171');
+    return `<tr class="border-b border-slate-700">
+      <td class="py-2 px-3 text-slate-400">W${i+1}</td>
+      <td class="py-2 px-3">${['11/24','12/01','12/08','12/15','12/22','12/29','01/05','01/12','01/19','01/26','02/02','02/09','02/16'][i]}</td>
+      <td class="py-2 px-3 text-right font-mono">$${DATA.weekly.revenue[i].toLocaleString()}</td>
+      <td class="py-2 px-3 text-right">${DATA.weekly.orders[i]}筆</td>
+      <td class="py-2 px-3 text-right font-mono">$${DATA.weekly.aov[i]}</td>
+      <td class="py-2 px-3 text-right" style="color:${color}">${i===0?'-':((parseFloat(wow)>0?'▲ ':' ▼ ')+wow)}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('weeklyTable').innerHTML=`<thead><tr class="text-slate-500 text-xs border-b border-slate-700"><th class="py-2 px-3 text-left">週次</th><th class="py-2 px-3 text-left">起始日</th><th class="py-2 px-3 text-right">營收</th><th class="py-2 px-3 text-right">訂單數</th><th class="py-2 px-3 text-right">客單價</th><th class="py-2 px-3 text-right">週環比</th></tr></thead><tbody>${tbody}</tbody>`;
+}
+
+function initTime(){
+  barChart('chartHourOrders', DATA.hourly.labels, [{
+    label:'訂單數',
+    data: DATA.hourly.orders,
+    backgroundColor: DATA.hourly.orders.map((v,i)=>
+      [1,2].includes(i)||[7,8].includes(i) ? mkColor('amber',0.8):mkColor('blue',0.6)),
+    borderRadius:4,
+  }]);
+
+  barChart('chartHourAov', DATA.hourly.labels, [{
+    label:'平均客單價',
+    data: DATA.hourly.aov,
+    backgroundColor: DATA.hourly.aov.map(v=> v>600?mkColor('amber',0.8):v>450?mkColor('emerald',0.7):mkColor('blue',0.6)),
+    borderRadius:4,
+  }], {yAxis:{ticks:{callback:v=>'$'+v}}});
+
+  // 用餐型態
+  const slots = [
+    {name:'午餐（11-13）',total:708,內用:554,外帶:122,自取:32},
+    {name:'午後（14-16）',total:372,內用:287,外帶:75,自取:10},
+    {name:'晚餐（17-21）',total:767,內用:619,外帶:95,自取:53},
+  ];
+  document.getElementById('diningTypeChart').innerHTML = slots.map(s=>`
+    <div>
+      <div class="flex justify-between text-xs text-slate-400 mb-1"><span>${s.name}</span><span>共 ${s.total} 筆</span></div>
+      <div class="flex rounded overflow-hidden h-6 text-xs">
+        <div style="width:${s.內用/s.total*100}%;background:#3b82f6;" class="flex items-center justify-center text-white font-semibold">內用 ${Math.round(s.內用/s.total*100)}%</div>
+        <div style="width:${s.外帶/s.total*100}%;background:#f59e0b;" class="flex items-center justify-center text-white font-semibold">外帶 ${Math.round(s.外帶/s.total*100)}%</div>
+        <div style="width:${s.自取/s.total*100}%;background:#10b981;" class="flex items-center justify-center text-white font-semibold">自取 ${Math.round(s.自取/s.total*100)}%</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function initItems(){
+  new Chart(document.getElementById('chartItems'),{
+    type:'bar',
+    data:{
+      labels:DATA.items.labels,
+      datasets:[{
+        label:'點餐次數',
+        data:DATA.items.counts,
+        backgroundColor:DATA.items.counts.map((_,i)=>
+          i===0?mkColor('amber',0.9):i<4?mkColor('blue',0.75):mkColor('blue',0.5)),
+        borderRadius:4,
+      }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}},
+    }
+  });
+
+  document.getElementById('itemsTable').innerHTML = DATA.items.labels.map((name,i)=>`
+    <div class="flex items-center justify-between py-2 border-b border-slate-700 text-sm">
+      <div class="flex items-center gap-2">
+        <span class="text-slate-500 w-5 text-right text-xs">${i+1}</span>
+        <span class="${i<3?'text-amber-300 font-semibold':'text-slate-300'}">${name}</span>
+      </div>
+      <div class="flex gap-4 text-right">
+        <span class="text-blue-400 font-mono">${DATA.items.counts[i]}份</span>
+        <span class="text-emerald-400 font-mono text-xs">$${DATA.items.revenue[i].toLocaleString()}</span>
+      </div>
+    </div>
+  `).join('');
+
+  new Chart(document.getElementById('chartCategory'),{
+    type:'doughnut',
+    data:{
+      labels:['定食/套餐','飲料/咖啡','甜點','沙拉/輕食'],
+      datasets:[{
+        data:[338920,92265,6890,6960],
+        backgroundColor:[mkColor('blue',0.8),mkColor('amber',0.8),mkColor('rose',0.8),mkColor('emerald',0.8)],
+        borderWidth:2, borderColor:'#1e293b',
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}},
+        tooltip:{callbacks:{label:ctx=>`$${ctx.raw.toLocaleString()} (${(ctx.raw/444035*100).toFixed(1)}%)`}}}
+    }
+  });
+}
+
+function initWeather(){
+  new Chart(document.getElementById('chartTempRevenue'),{
+    type:'bar',
+    data:{
+      labels:DATA.temp_revenue.labels,
+      datasets:[
+        {label:'日均營收',data:DATA.temp_revenue.revenue,backgroundColor:[mkColor('blue',0.8),mkColor('emerald',0.7),mkColor('amber',0.7)],borderRadius:4,yAxisID:'y'},
+        {label:'日均訂單',data:DATA.temp_revenue.orders,type:'line',borderColor:mkColor('rose'),pointRadius:5,tension:0.3,yAxisID:'y2'},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{boxWidth:12,font:{size:11}}}},
+      scales:{
+        x:{ticks:{font:{size:11}}},
+        y:{ticks:{font:{size:10},callback:v=>'$'+v.toLocaleString()}},
+        y2:{position:'right',grid:{drawOnChartArea:false},ticks:{font:{size:10},callback:v=>v+'筆'}},
+      }
+    }
+  });
+}
+
+function initCombo(){
+  document.getElementById('pairsContainer').innerHTML = DATA.pairs.map((p,i)=>`
+    <div class="pair-badge">
+      <span class="${i<3?'text-amber-300 font-semibold':'text-slate-300'}">${p.a}</span>
+      <span class="text-slate-500">+</span>
+      <span class="${i<3?'text-amber-300 font-semibold':'text-slate-300'}">${p.b}</span>
+      <span class="ml-2 px-2 py-0.5 rounded-full text-xs font-bold" style="background:#1d4ed8;color:#93c5fd;">${p.count}次</span>
+    </div>
+  `).join('');
+
+  new Chart(document.getElementById('chartPairs'),{
+    type:'bar',
+    data:{
+      labels:DATA.pairs.map(p=>`${p.a}\n+ ${p.b}`),
+      datasets:[{
+        label:'共同出現次數',
+        data:DATA.pairs.map(p=>p.count),
+        backgroundColor:DATA.pairs.map((_,i)=>i<3?mkColor('amber',0.8):mkColor('blue',0.6)),
+        borderRadius:4,
+      }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:9}}}},
+    }
+  });
+}
+
+// 初始化第一個 tab
+window.addEventListener('load', ()=>{ chartsInit['revenue']=true; initCharts('revenue'); });
+</script>
+</body>
+</html>
